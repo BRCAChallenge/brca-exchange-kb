@@ -246,7 +246,7 @@ test-coverage: ## Running pipeline unit tests with coverage information locally 
 build-release: ## create new data release; output logged to BUILD_RELEASE_LOG, not the console (run-pipeline's Luigi output still goes to its own PIPELINE_LOG)
 	mkdir -p $(dir $(BUILD_RELEASE_LOG))
 	@echo "Build-release log: $(BUILD_RELEASE_LOG)"
-	$(MAKE) PIPELINE_LOG=$(PIPELINE_LOG) checkout setup-files download-resources download-seqrepo start-local-uta start-seqrepo-rest-service start-vep-server run-pipeline variants-by-source > $(BUILD_RELEASE_LOG) 2>&1
+	$(MAKE) PIPELINE_LOG=$(PIPELINE_LOG) checkout setup-files download-resources download-seqrepo start-local-uta start-seqrepo-rest-service start-vep-server run-pipeline > $(BUILD_RELEASE_LOG) 2>&1
 
 variants-by-source: ## postprocessing: compute statistics for changes with respect to the last release
 	PYTHONPATH=$(PYTHONPATH_PIPELINE) python $(PYTHONPATH_PIPELINE)/utilities/variantsBySource.py -i $(VCF_ASSEMBLY_OUT_DIR)/output/release/built_with_change_types.tsv -c true
