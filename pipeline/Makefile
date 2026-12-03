@@ -201,6 +201,29 @@ download-seqrepo: ## Download seq repo data locally (no Docker; seqrepo pull ski
 	seqrepo -v --root-directory $(VCF_ASSEMBLY_SEQ_REPO_ROOT) pull --update-latest || \
 	{ [ -d $(VCF_ASSEMBLY_SEQ_REPO_DIR) ] && echo "WARNING: seqrepo pull failed; using existing $$(readlink -f $(VCF_ASSEMBLY_SEQ_REPO_DIR))"; }
 
+LUIGI_VENV = $(LOG_DIR)/tmp/luigi_venv
+
+define SPLICEAI_PATCH
+import importlib.util, pathlib
+pkg_dir = pathlib.Path(importlib.util.find_spec("spliceai").origin).parent
+patches = {
+    "__init__.py": ("from pkg_resources import get_distribution",
+                    "try:\n    from pkg_resources import get_distribution\n"
+                    "except ImportError:\n    from importlib.metadata import distribution as get_distribution"),
+    "utils.py": ("from pkg_resources import resource_filename",
+                 "try:\n    from pkg_resources import resource_filename\n"
+                 "except ImportError:\n    import importlib.resources\n"
+                 "    def resource_filename(package, resource):\n"
+                 "        return str(importlib.resources.files(package).joinpath(resource))"),
+}
+for name, (old, new) in patches.items():
+    p = pkg_dir / name
+    src = p.read_text()
+    if "except ImportError" not in src:
+        p.write_text(src.replace(old, new))
+endef
+export SPLICEAI_PATCH
+
 run-pipeline: ## Run the current luigi pipeline locally (no Docker); output logged to PIPELINE_LOG, not the console
 	@echo "Running Luigi pipeline..."
 	mkdir -p $(dir $(PIPELINE_LOG))
