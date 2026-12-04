@@ -7,6 +7,9 @@ import slugify from '../slugify';
 import { VariantSubmitter } from "./VariantSubmitter";
 import GroupHelpButton from './GroupHelpButton';
 
+// how many submissions to show before the "view all" link
+const INITIAL_SUBMISSIONS_SHOWN = 5;
+
 export default class SourceReportsTile extends React.Component {
     constructor(props) {
         super(props);
@@ -17,12 +20,15 @@ export default class SourceReportsTile extends React.Component {
 
         this.state = {
             reportExpanded: this.defaultReportExpansions(),
-            groupOpen: defaultExpanded
+            groupOpen: defaultExpanded,
+	    showAllSubmissions: false
         };
 
         this.reportToggled = this.reportToggled.bind(this);
         this.setAllReportExpansion = this.setAllReportExpansion.bind(this);
         this.toggleGroupOpen = this.toggleGroupOpen.bind(this);
+	this.showAllSubmissions = this.showAllSubmissions.bind(this);
+	this.collapseSubmissions = this.collapseSubmissions.bind(this);
     }
 
     defaultReportExpansions() {
@@ -36,6 +42,16 @@ export default class SourceReportsTile extends React.Component {
             reportExpanded: Array.from({ length: this.props.submissions.length }, () => newExpansion)
         });
     }
+
+    showAllSubmissions() {
+        // tile gets taller, so let the grid re-pack the tiles afterwards
+        this.setState({ showAllSubmissions: true }, this.props.relayoutGrid);
+    }
+
+    collapseSubmissions() {
+        // back to the first INITIAL_SUBMISSIONS_SHOWN; tile gets shorter, so re-pack the grid
+        this.setState({ showAllSubmissions: false }, this.props.relayoutGrid);
+    }	
 
     reportToggled(idx) {
         // return a new array in which only the selected element is toggled
@@ -94,6 +110,10 @@ export default class SourceReportsTile extends React.Component {
                 />
             );
         });
+
+        const hasHidden = !this.state.showAllSubmissions && submitters.length > INITIAL_SUBMISSIONS_SHOWN;
+        const shownSubmitters = hasHidden ? submitters.slice(0, INITIAL_SUBMISSIONS_SHOWN) : submitters;
+        const canCollapse = this.state.showAllSubmissions && submitters.length > INITIAL_SUBMISSIONS_SHOWN;
 
         // create the source panel itself now
         const groupTitle = `source-panel-${this.props.sourceName}`;
@@ -156,7 +176,27 @@ export default class SourceReportsTile extends React.Component {
                     >
                         <div>
                             <Card.Body>
-                                {submitters}
+                                {shownSubmitters}
+                                {hasHidden && (
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-secondary btn-sm w-100 mt-2 show-all-submissions"
+                                        onClick={this.showAllSubmissions}
+                                    >
+					<i className="fa fa-chevron-down me-2" aria-hidden="true" />
+                                        Click to view all {submitters.length} submissions
+                                    </button>
+                                )}
+                                {canCollapse && (
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-secondary btn-sm w-100 mt-2 show-all-submissions"
+                                        onClick={this.collapseSubmissions}
+                                    >
+                                        <i className="fa fa-chevron-up me-2" aria-hidden="true" />
+                                        Click to collapse
+                                    </button>
+                                )}
                             </Card.Body>
                         </div>
                     </Collapse>
