@@ -824,6 +824,21 @@ table.community h3 {
     white-space: nowrap;
 }
 
+table.summary-table {
+    table-layout: fixed;
+}
+
+/* Summary view: center Gene (1st) and Clinical Significance (3rd) columns;
+   Variant (2nd) stays left-aligned */
+table.summary-table td:nth-child(1),
+table.summary-table td:nth-child(3) {
+    width: 25%;
+    text-align: center;
+}
+table.summary-table th:nth-child(2) {
+    width: 50%;
+}
+
 /**************************************************************/
 /**********     Other                     *********************/
 /**************************************************************/

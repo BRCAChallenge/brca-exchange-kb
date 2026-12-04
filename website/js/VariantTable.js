@@ -458,7 +458,16 @@ const subColumns = _.map(_.filter(researchModeGroups, function(group) { return !
 
 const columns = [
     {title: 'Gene', prop: 'Gene_Symbol', render: gene => <i>{gene}</i>},
-    {title: 'HGVS Nucleotide', prop: 'HGVS_cDNA', render: nucleotide => nucleotide.includes(':') ? nucleotide.split(':')[1] : nucleotide},
+    // Combined variant name, as shown at the top of the variant page, e.g.
+    // NM_007294.4(BRCA1):c.594-225G>A p.(...). Keyed on HGVS_cDNA so it stays
+    // a real backend column for sorting; 'requires' tells DataTable to also
+    // fetch the other fields the name is built from.
+    {title: 'Variant', prop: 'HGVS_cDNA', requires: ['Reference_Sequence', 'Gene_Symbol', 'HGVS_Protein'],
+	render: (nucleotide, row) => {
+	    const cdna = nucleotide && nucleotide.includes(':') ? nucleotide.split(':')[1] : nucleotide;
+            const protein = row.HGVS_Protein && row.HGVS_Protein !== 'None' ? ` ${row.HGVS_Protein.split(':')[1]}` : '';
+            return <span>{row.Reference_Sequence}(<i>{row.Gene_Symbol}</i>):{cdna}{protein}</span>;
+    }},
     {title: 'Transcript Identifier', prop: 'Reference_Sequence'},
     {title: 'HGVS Protein', prop: 'HGVS_Protein', render: protein => protein.split(':')[1]},
     // Protein Identfifier is pulled from HGVS_Protein, this is handled in VariantDetail (index.js)
@@ -659,7 +668,7 @@ class Table extends React.Component {
         return (
             <DataTable
                 ref={this.dataTableRef}
-                className='row-clickable data-table table-grayheader'
+                className={`row-clickable data-table table-grayheader${mode === 'default' ? ' summary-table' : ''}`}
                 {...opts}
                 columnSelection={columnSelection}
                 sourceSelection={sourceSelection}

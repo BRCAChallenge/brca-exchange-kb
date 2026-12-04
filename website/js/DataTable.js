@@ -336,10 +336,20 @@ class DataTable extends React.Component {
             sortBy,
             search,
             mode,
-            column: _.keys(_.pick(columnSelection, v => v)),
+            column: this.requestedColumns(columnSelection),
             include: _.keys(_.pick(sourceSelection, v => v === 1)),
             exclude: _.keys(_.pick(sourceSelection, v => v === -1)),
             filterValues}, hgvs.filters(search, filterValues)));
+    };
+
+    // selected columns, plus any extra fields a selected column's render()
+    // needs (declared via 'requires' on the column definition)
+    requestedColumns = (columnSelection) => {
+        const selected = _.keys(_.pick(columnSelection, v => v));
+        const required = _.flatten(_.map(
+            _.filter(this.props.columns || [], c => columnSelection[c.prop] && c.requires),
+            c => c.requires));
+        return _.uniq(selected.concat(required));
     };
 
     propagateChanges = (opts) => {
