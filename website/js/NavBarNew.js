@@ -101,7 +101,6 @@ class NavBarNew extends React.Component {
                         <span className="exchange"> Exchange</span>
                     </h1>
 
-                    <ModeButton mode={this.props.mode} toggleMode={this.toggleMode} />
                 </div>
 	     </span>
         );
@@ -112,8 +111,7 @@ class NavBarNew extends React.Component {
           		<Navbar.Brand as={Link} to="/">{brand}</Navbar.Brand>
           		<Navbar.Toggle aria-controls="main-navbar" />
           		<Navbar.Collapse id="main-navbar">
-            			<Nav className="ms-auto">
-              				<Nav.Link as={Link} to="/">Home</Nav.Link>
+            			<Nav>
               				<Nav.Link as={Link} to="/variants">Variants</Nav.Link>
 					<Nav.Link as={Link} to="/resources">Resources</Nav.Link>
               				<Nav.Link as={Link} to="/community">Community</Nav.Link>
@@ -130,6 +128,9 @@ class NavBarNew extends React.Component {
                 			<NavDropdown.Item href="https://brcaexchange.org/blog">Blog</NavDropdown.Item>
               			</NavDropdown>
             			</Nav>
+            			<div className="ms-lg-3">
+            				<ModeButton mode={this.props.mode} toggleMode={this.toggleMode} />
+            			</div>
           		</Navbar.Collapse>
 		{/* Beta header disabled - re-enable by removing this comment block
 		{this.state.isBeta && false && <div className='beta-header'>This is a beta version of the BRCA Exchange. Please note that some variant information and website features displayed here are under review - for the most up-to-date finalized information, and to join our community, please refer to <a href="https://brcaexchange.org">www.brcaexchange.org</a>. If you encounter any issues while using the beta website, please report them to <a href="mailto:brcaexchange@gmail.com">brcaexchange@gmail.com</a>.</div>}
