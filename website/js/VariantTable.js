@@ -93,11 +93,8 @@ const expertModeGroups = [
                 {title: 'Submitter', prop: 'Submitter_ClinVar'},
                 {title: 'Clinical Significance', prop: 'Clinical_Significance_ClinVar'},
                 {title: 'Date Significance Last Evaluated', prop: 'DateSignificanceLastEvaluated_ClinVar'},
-                {title: 'Date Submission Last Updated', prop: 'Date_Last_Updated_ClinVar'},
-                {title: 'Submission Type', prop: 'Method_ClinVar'},
                 {title: 'SCV Accession', prop: 'SCV_ClinVar'},
                 {title: 'Summary Evidence', prop: 'Summary_Evidence_ClinVar', dummy: true, truncatable: true},
-                {title: 'Supporting Observations', prop: 'Description_ClinVar', dummy: true},
                 {title: 'Review Status', prop: 'Review_Status_ClinVar', dummy: true},
             ]
         }

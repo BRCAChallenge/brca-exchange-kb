@@ -44,6 +44,21 @@ This tile organizes ENIGMA classifications and contextual information for the va
 
 * The rest of the fields in this this tile contain various citations, evidence, and other sources related to ENIGMA’s assessments
 
+#### Clinical Significance (ClinVar) Tile ((clinical-significance-clinvar))
+
+* #### Submitter ((report-Submitter_ClinVar))
+    The lab, expert panel or other group that sent this report to ClinVar, a public database of genetic variants run by the U.S. National Institutes of Health.
+* #### Clinical Significance ((report-Clinical_Significance_ClinVar))
+    This submitter's conclusion on whether the variant raises cancer risk. Different submitters can reach different conclusions based on the information they have available, and especially based on the patients seen by each submitter. When these conclusions differ, the Overall Assessment of Clinical Significance offers the most reliable interpretation.
+* #### Date Significance Last Evaluated ((report-DateSignificanceLastEvaluated_ClinVar))
+    When this submitter last reviewed the evidence for this variant.
+* #### SCV Accession ((report-SCV_ClinVar))
+    ClinVar's ID number for this report. Click it to see the report on the ClinVar website.
+* #### Summary Evidence ((report-Summary_Evidence_ClinVar))
+    The submitter's short explanation of the evidence behind its conclusion (when provided).
+* #### Review Status ((report-Review_Status_ClinVar))
+    Indicates whether this variant was reviewed by the expert panel (most reliable), a single submitter (also reliable), no assertion or classification was provided (meaning that this submission provided supporting information only), or whether this was an older submission that was flagged as less reliable.
+
 #### Previous Versions Tile
 
 Here you will find a list of release dates and the interpretation as of that date. Clicking on the date takes you to the [release notes](https://brcaexchange.org/release/12), which provide you with summaries of changes, as well as a link to download the entire BRCA Exchange output as of that release date. This feature can be used to look at original variant interpretations alongside the data that informed them. These sets can be thought of as ‘variant time capsules,’ containing the data that was available when that release took place.
