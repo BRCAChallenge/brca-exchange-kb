@@ -25,6 +25,7 @@ import fundraisingDetailsMd from '../content/fundraisingDetails.md';
 
 // Help content - Default
 import howDoISearchMd from '../content/help/default/how-do-i-search-for-a-variant.md';
+import variantClassificationsOverviewMd from '../content/help/default/variant-classifications-overview.md';
 import variantClassificationsPathogenicMd from '../content/help/default/variant-classifications-pathogenic.md';
 import variantClassificationsBenignMd from '../content/help/default/variant-classifications-benign.md';
 import variantClassificationsVUSMd from '../content/help/default/variant-classifications-VUS.md';
@@ -38,10 +39,12 @@ import whatIsBRCAExchangeMd from '../content/help/default/what-is-the-brca-excha
 import whatMakesBRCADifferentMd from '../content/help/default/what-makes-brca-exchange-different-from-other-public-databases.md';
 import whatIsEnigmaMd from '../content/help/default/what-is-enigma-and-how-does-it-determine-variant-classifications.md';
 import outsideResourcesMd from '../content/help/default/outside-resources-on-brca-genes.md';
+import whyConflictingInterpretationsMd from '../content/help/default/why-do-some-variants-have-conflicting-interpretations.md';
 
 // Help content - Research
 import howDoISearchResearchMd from '../content/help/research/how-do-i-search-for-a-variant.md';
 import whyCantIFindVariantResearchMd from '../content/help/research/why-cant-i-find-the-variant-i-searched.md';
+import variantClassificationsResearchMd from '../content/help/research/variant-classifications-overview.md';
 import usingColumnSelectorsMd from '../content/help/research/using-column-selectors.md';
 import variantNomenclatureMd from '../content/help/research/variant-nomenclature.md';
 import clinicalSignificanceEnigmaMd from '../content/help/research/clinical-significance-enigma.md';
@@ -62,6 +65,7 @@ import literatureSearchMd from '../content/help/research/literature-search.md';
 import whatGenomeBuildMd from '../content/help/research/what-genome-build-is-this-site-using.md';
 import howIsDataUpdatedResearchMd from '../content/help/research/how-is-the-data-on-this-site-updated.md';
 import downloadingVariantDataMd from '../content/help/research/downloading-variant-data.md';
+import whyConflictingInterpretationsResearchMd from '../content/help/research/why-do-some-variants-have-conflicting-interpretations.md';
 
 const content = {
     home: homeMd,
@@ -94,7 +98,12 @@ export const helpContentDefault = [
            {
                 name: "What does a variant's classification mean?",
                 list: [
-                    {
+		    {
+			name: "Overview",
+			id: "variant-classifications-overview",
+			contents: variantClassificationsOverviewMd
+		    },
+		    {
                         name: "Pathogenic",
                         contents: variantClassificationsPathogenicMd
                     },
@@ -116,6 +125,10 @@ export const helpContentDefault = [
 		   name: "What does it mean if a variant is \"Not Yet Reviewed\"?",
 		   contents: whatDoesItMeanNotYetReviewedMd
            },
+	   {
+		   name: "Why do some variants have conflicting interpretations?",
+		   contents: whyConflictingInterpretationsMd
+	   },
            {
                    name: "How do variants get their names?",
                    contents: demystifyingVariantNamingMd
@@ -219,6 +232,15 @@ export const helpContentResearch = [
                 name: "How do I use column selectors?",
                 contents: usingColumnSelectorsMd
             },
+	    {
+		name: "What is the clinical significance of a variant?",
+		id: "variant-classifications-overview",
+                contents: variantClassificationsResearchMd
+	    },
+	    {
+		name: "Why do some variants have conflicting interpretations?",
+		contents: whyConflictingInterpretationsResearchMd
+	    },
             /* No content yet
             {
                 name: "How do I use Filters?",
