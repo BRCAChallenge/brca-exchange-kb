@@ -1231,6 +1231,9 @@ class VariantDetail extends React.Component {
                     <Col xs={12} className="vcenterblock mt-3">
                         <h2 className="text-center">
                             <strong>Clinical Significance: </strong>{util.getFormattedFieldByProp('Pathogenicity_expert', variant)}
+                            <GroupHelpButton
+                                style={{fontSize: '20px', marginLeft: '10px', color: '#c3c3c3', cursor: 'pointer', verticalAlign: 'middle'}}
+                                onClick={(event) => { this.showHelp(event, "variant-classifications-overview"); return true; }} />
                         </h2>
                     </Col>
                 </Row>
