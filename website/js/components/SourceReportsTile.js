@@ -51,7 +51,7 @@ export default class SourceReportsTile extends React.Component {
     collapseSubmissions() {
         // back to the first INITIAL_SUBMISSIONS_SHOWN; tile gets shorter, so re-pack the grid
         this.setState({ showAllSubmissions: false }, this.props.relayoutGrid);
-    }	
+    }
 
     reportToggled(idx) {
         // return a new array in which only the selected element is toggled
