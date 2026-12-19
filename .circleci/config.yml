@@ -1,4 +1,4 @@
-version: 2
+version: 2.1
 jobs:
    buildweb:
      circleci_ip_ranges: true
@@ -58,7 +58,7 @@ jobs:
              sudo apt-get update
              sudo apt-get install rsync
              [[ ! -d ~/.ssh ]] && mkdir ~/.ssh
-             cat >> ~/.ssh/config << EOF
+             cat >> ~/.ssh/config \<< EOF
                  VerifyHostKeyDNS yes
                  StrictHostKeyChecking no
              EOF
@@ -81,7 +81,7 @@ jobs:
              sudo apt-get update
              sudo apt-get install rsync
              [[ ! -d ~/.ssh ]] && mkdir ~/.ssh
-             cat >> ~/.ssh/config << EOF
+             cat >> ~/.ssh/config \<< EOF
                  VerifyHostKeyDNS yes
                  StrictHostKeyChecking no
              EOF
@@ -105,7 +105,6 @@ jobs:
            name: Run tests
            command: echo "Tests disabled"
 workflows:
-   version: 2
    build-n-deploy:
      jobs:
        - buildweb:
