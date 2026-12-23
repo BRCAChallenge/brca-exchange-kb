@@ -1,3 +1,16 @@
-hypothesis==3.4.2
-pytest==5.0.0
-mock==2.0.0
+# Test-only dependencies for the website/django test suite.
+# Runtime dependencies live in website/requirements.txt.
+#
+# Must remain installable on Python 3.13, the interpreter pinned by
+# deployment/deploy-dev and used by the buildweb job in CircleCI.
+#
+# Removed 2026-12: mock==2.0.0 and hypothesis==3.4.2. Neither is imported
+# anywhere under django/ or website/, and both predate Python 3.13.
+# The pipeline keeps its own hypothesis pin in the top-level
+# test-requirements.txt.
+
+pytest==9.2.0
+
+# Note: httmock, used by django/users/test_views.py, is currently pinned in
+# website/requirements.txt. It is a test-only dependency and would be better
+# placed here.
