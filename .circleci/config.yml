@@ -48,6 +48,9 @@ jobs:
        - image: cimg/node:22.22
      steps:
        - checkout
+       - add_ssh_keys:
+           fingerprints:
+             - "SHA256:BOo3sQuphw5Hx6H9J+2MiPzHOsg/lh8pGoY999M6pMw"
        - run:
            name: Setup npm
            working_directory: ~/project/website
@@ -71,6 +74,9 @@ jobs:
        - image: cimg/node:22.22
      steps:
        - checkout
+       - add_ssh_keys:
+           fingerprints:
+             - "SHA256:BOo3sQuphw5Hx6H9J+2MiPzHOsg/lh8pGoY999M6pMw"
        - run:
            name: Setup npm
            working_directory: ~/project/website
