@@ -38,6 +38,9 @@ PIPELINE_DB_SCHEMA ?= pipeline
 VCF_ANALYSIS_MODULE ?= workflow.variant_analysis
 VCF_ANALYSIS_ROOT_TASK ?= workflow.variant_analysis.VariantAnalysis
 VCF_ANALYSIS_VEP_SERVER_URL ?= http://localhost:8888
+# run-pipeline's root: VCFAssembly + VariantAnalysis (workflow/build_release.py)
+BUILD_RELEASE_MODULE ?= workflow.build_release
+BUILD_RELEASE_ROOT_TASK ?= workflow.build_release.BuildRelease
 VCF_ANALYSIS_GENOME_FA ?= ../../resources/hg38.fa
 # Optional: path to the SpliceAI-scored VCF from the previous release, to
 # avoid rescoring already-scored variants. Leave unset for a from-scratch
@@ -89,6 +92,13 @@ LOCAL_PIPELINE_ENV = \
 	UTA_DB_URL=$(VCF_ASSEMBLY_UTA_DB_URL) \
 	PYTHONPATH=$(PYTHONPATH_PIPELINE)
 
+# Release date (YYYY-MM-DD, from brca_pipeline_cfg.mk) -> PipelineParams.date, which
+# names the release tarball (release-mm-dd-yy.tar.gz). Omitted when DATA_DATE is
+# unset, in which case PipelineParams.date defaults to today.
+ifneq ($(strip $(DATA_DATE)),)
+RELEASE_DATE_FLAG = --PipelineParams-date $(DATA_DATE)
+endif
+
 # --gene-config below is DownloadGnomADCoverage's own gene_config parameter (distinct
 # from --PipelineParams-gene-config-path above), inherited via @requires into
 # ProvideGnomADv41JointVCF/ProvideGnomADv41ExomeVCF/VRSAnnotateGnomADv41 -- without it
@@ -107,8 +117,18 @@ PIPELINE_ARGS := \
 	--PipelineParams-output-dir $(VCF_ASSEMBLY_OUT_DIR) \
 	--PipelineParams-db-schema $(PIPELINE_DB_SCHEMA) \
 	--gene-config $(abspath $(GENE_CONFIG_PIPELINE)) \
+	$(RELEASE_DATE_FLAG) \
 	$(DOWNLOAD_GNOMAD_COVERAGE_COMPUTE_NEW_FLAG) \
 	--workers $(LUIGI_WORKERS)
+
+# Args shared by every workflow.build_release root task (run-pipeline, release-tarball).
+BUILD_RELEASE_ARGS = \
+	$(PIPELINE_ARGS) \
+	--vep-server-url $(VCF_ANALYSIS_VEP_SERVER_URL) \
+	--genome-fa $(VCF_ANALYSIS_GENOME_FA) \
+	$(VCF_ANALYSIS_PREVIOUS_SPLICEAI_VCF_FLAG) \
+	--local-scheduler \
+	--log-level $(LUIGI_LOG_LEVEL)
 
 RUN_TASK_CMD = $(LOCAL_PIPELINE_ENV) python -m luigi --module $(VCF_ANALYSIS_MODULE)
 
@@ -242,14 +262,18 @@ run-pipeline: ## Run the current luigi pipeline locally (no Docker); output logg
 	python3 -c "import pathlib, re; p = pathlib.Path('$$SPLICEAI_DIR/utils.py'); src = p.read_text(); src = re.sub(r'^from pkg_resources import resource_filename', 'try:\n    from pkg_resources import resource_filename\nexcept ImportError:\n    import importlib.resources\n    def resource_filename(package, resource):\n        return str(importlib.resources.files(package).joinpath(resource))', src, count=1, flags=re.MULTILINE); p.write_text(src)"
 	PATH=$(LOG_DIR)/tmp/luigi_venv/bin:$(HOME)/bin:$(PATH) \
 	$(LOCAL_PIPELINE_ENV) \
-	python -m luigi --module $(VCF_ANALYSIS_MODULE) $(VCF_ANALYSIS_ROOT_TASK) \
-		$(PIPELINE_ARGS) \
-		--vep-server-url $(VCF_ANALYSIS_VEP_SERVER_URL) \
-		--genome-fa $(VCF_ANALYSIS_GENOME_FA) \
-		$(VCF_ANALYSIS_PREVIOUS_SPLICEAI_VCF_FLAG) \
-		--local-scheduler \
-		--log-level $(LUIGI_LOG_LEVEL) \
+	python -m luigi --module $(BUILD_RELEASE_MODULE) $(BUILD_RELEASE_ROOT_TASK) \
+		$(BUILD_RELEASE_ARGS) \
 		> $(PIPELINE_LOG) 2>&1
+
+release-tarball: ## Dump the release DB schema/tables into release/sql/ and package vcf/ + release/ into $(OUT_DIR)/release-mm-dd-yy.tar.gz; appends to PIPELINE_LOG
+	mkdir -p $(dir $(PIPELINE_LOG))
+	@echo "Pipeline log: $(PIPELINE_LOG)"
+	PATH=$(LOG_DIR)/tmp/luigi_venv/bin:$(HOME)/bin:$(PATH) \
+	$(LOCAL_PIPELINE_ENV) \
+	python -m luigi --module $(BUILD_RELEASE_MODULE) $(BUILD_RELEASE_MODULE).GenerateReleaseArchive \
+		$(BUILD_RELEASE_ARGS) \
+		>> $(PIPELINE_LOG) 2>&1
 
 # If the first make target has arguments (run-task and others)...
 # https://stackoverflow.com/questions/2214575/passing-arguments-to-make-run
@@ -286,7 +310,7 @@ test-coverage: ## Running pipeline unit tests with coverage information locally 
 build-release: ## create new data release; output logged to BUILD_RELEASE_LOG, not the console (run-pipeline's Luigi output still goes to its own PIPELINE_LOG)
 	mkdir -p $(dir $(BUILD_RELEASE_LOG))
 	@echo "Build-release log: $(BUILD_RELEASE_LOG)"
-	$(MAKE) PIPELINE_LOG=$(PIPELINE_LOG) checkout setup-files download-resources download-seqrepo start-local-uta start-seqrepo-rest-service start-vep-server run-pipeline > $(BUILD_RELEASE_LOG) 2>&1
+	$(MAKE) PIPELINE_LOG=$(PIPELINE_LOG) checkout setup-files download-resources download-seqrepo start-local-uta start-seqrepo-rest-service start-vep-server run-pipeline release-tarball > $(BUILD_RELEASE_LOG) 2>&1
 
 # TODO: variants-by-source reads built_with_change_types.tsv, which only the old
 # CompileVCFFiles workflow writes; workflow.variant_analysis doesn't produce it yet.
