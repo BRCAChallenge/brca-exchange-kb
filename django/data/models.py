@@ -184,7 +184,7 @@ class Variant_in_ExLOVD(models.Model):
     IARC_Class = models.TextField(default='-', null=True)
     # Protein impact only; Combined_Prior_P also considers splicing
     Missense_Analysis_Prior_P = models.TextField(default='-', null=True)
-    # Prior probability of modification given splicing and missense analysis.
+    # Prior probability of pathogenicity given splicing and missense analysis.
     Combined_Prior_P = models.TextField(default='-', null=True)
     # Cosegregation likelihood ratio, based on family segregation data
     Segregation_LR = models.TextField(default='-', null=True)
@@ -236,7 +236,8 @@ class Report_in_GnomAD(models.Model):
     Allele_count = models.TextField(default='-', null=True)
     Allele_number = models.TextField(default='-', null=True)
     Allele_frequency = models.TextField(default='-', null=True)
-    # 95th confidence interval of the allele frequency for the most frequent population
+    # Filtering allele frequency (FAF95): lower bound of the 95% confidence interval of
+    # the allele frequency, for the population where that bound is highest
     faf95_popmax = models.TextField(default='-', null=True)
     # Population with the highest allele frequency, e.g. 'NFE'. '-' means no data.
     faf95_popmax_population = models.TextField(default='-', null=True)
@@ -252,7 +253,7 @@ class Variant_in_Other(models.Model):
     """Data from other sources (functional assays, multifactorial, etc.)."""
     VRS_Digest = models.OneToOneField(Variant, primary_key=True, on_delete=models.CASCADE, related_name='other_data', db_column='VRS_Digest')
 
-    # Type of data, indicating its source.  E.g. 'functional_assay'.
+    # Type of data, indicating its source.  E.g. 'functional_assay_results'.
     data_type = models.TextField(null=True)
     # Assay results keyed by source VCF INFO field name; column_mapping.py maps
     # these keys to the frontend's column names
