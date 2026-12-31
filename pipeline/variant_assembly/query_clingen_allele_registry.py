@@ -8,7 +8,8 @@ HGVS string, then populate variant fields:
   - ensembl_cdna    ← MANE Select nucleotide Ensembl hgvs
   - HGVS_Protein    ← MANE Select protein RefSeq hgvs
   - ensembl_protein ← MANE Select protein Ensembl hgvs
-  - Synonyms        ← '|'-joined hgvs + protein hgvs from all non-MANE transcript alleles
+  - Synonyms        ← existing synonyms plus hgvs + protein hgvs from all non-MANE
+                       transcript alleles, comma-delimited
   - Gene_Symbol     ← geneSymbol from the MANE Select transcriptAllele (only set when
                        current value is '-', to avoid overwriting authoritative sources)
 
@@ -39,6 +40,7 @@ from pyliftover import LiftOver
 
 from common.liftover_utils import MISSING_COORDS, grch38_to_grch37_coords
 from common.seq_utils import SeqRepoWrapper
+from common.synonyms import join_synonyms, lock_current_synonyms, split_synonyms
 
 _CA_ID_RE = re.compile(r'^CA\d+$')
 
@@ -107,8 +109,8 @@ def _gene_symbol(data):
 
 
 def _synonyms(data):
-    """Return a '|'-joined string of all hgvs and protein hgvs from transcript
-    alleles that do not have a MANE object."""
+    """Return a list of all hgvs and protein hgvs from transcript alleles that do
+    not have a MANE object."""
     terms = []
     for ta in data.get('transcriptAlleles', []):
         if 'MANE' in ta:
@@ -117,7 +119,7 @@ def _synonyms(data):
         prot_hgvs = ta.get('proteinEffect', {}).get('hgvs')
         if prot_hgvs:
             terms.append(prot_hgvs)
-    return '|'.join(terms) if terms else '-'
+    return terms
 
 
 def _grch37_coords(data, vrs_digest, coords37):
@@ -165,6 +167,32 @@ def _extract(data, vrs_digest, coords37):
     gene_symbol = _gene_symbol(data)
 
     return ca_id, title, hgvs_cdna, ensembl_cdna, hgvs_protein, ensembl_protein, synonyms, coord_rows, gene_symbol
+
+
+def _write_variant_updates(cur, variant_updates):
+    """Write (ca_id, title, hgvs_cdna, ensembl_cdna, hgvs_protein, ensembl_protein,
+    synonyms, ref_seq, gene_symbol, vrs_digest) tuples to variant. synonyms is a
+    list of terms to add to those already stored."""
+    # Lock every row up front: locking batch by batch could deadlock with
+    # pseudonym_generator, which locks the same rows in digest order
+    current = lock_current_synonyms(cur, 'variant', [u[-1] for u in variant_updates])
+    for i in range(0, len(variant_updates), BATCH_SIZE):
+        batch = variant_updates[i : i + BATCH_SIZE]
+        cur.executemany(
+            """UPDATE variant
+               SET "CA_ID" = COALESCE(%s, "CA_ID"),
+                   title = COALESCE(%s, title),
+                   "HGVS_cDNA" = COALESCE(%s, "HGVS_cDNA"),
+                   ensembl_cdna = COALESCE(%s, ensembl_cdna),
+                   "HGVS_Protein" = COALESCE(%s, "HGVS_Protein"),
+                   ensembl_protein = COALESCE(%s, ensembl_protein),
+                   "Synonyms" = %s,
+                   "Reference_Sequence" = COALESCE(%s, "Reference_Sequence"),
+                   "Gene_Symbol" = CASE WHEN "Gene_Symbol" = '-' THEN %s ELSE "Gene_Symbol" END
+               WHERE "VRS_Digest" = %s""",
+            [(*u[:6], join_synonyms(split_synonyms(current.get(u[-1])), u[6]), *u[7:])
+             for u in batch],
+        )
 
 
 @click.command()
@@ -270,22 +298,7 @@ def main(db_url, schema, overwrite):
               f'{len(coord_inserts)} GRCh37 coordinate inserts ...')
 
         with conn.cursor() as cur:
-            for i in range(0, len(variant_updates), BATCH_SIZE):
-                batch = variant_updates[i : i + BATCH_SIZE]
-                cur.executemany(
-                    """UPDATE variant
-                       SET "CA_ID" = COALESCE(%s, "CA_ID"),
-                           title = COALESCE(%s, title),
-                           "HGVS_cDNA" = COALESCE(%s, "HGVS_cDNA"),
-                           ensembl_cdna = COALESCE(%s, ensembl_cdna),
-                           "HGVS_Protein" = COALESCE(%s, "HGVS_Protein"),
-                           ensembl_protein = COALESCE(%s, ensembl_protein),
-                           "Synonyms" = %s,
-                           "Reference_Sequence" = COALESCE(%s, "Reference_Sequence"),
-                           "Gene_Symbol" = CASE WHEN "Gene_Symbol" = '-' THEN %s ELSE "Gene_Symbol" END
-                       WHERE "VRS_Digest" = %s""",
-                    batch,
-                )
+            _write_variant_updates(cur, variant_updates)
 
             for i in range(0, len(coord_inserts), BATCH_SIZE):
                 batch = coord_inserts[i : i + BATCH_SIZE]

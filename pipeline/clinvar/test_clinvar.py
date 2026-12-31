@@ -386,3 +386,19 @@ def test_clinvarparse_aggregate_columns_absent(capsys):
 
 
 
+
+
+def test_variant_bic_nomenclature_joins_multiple_with_commas():
+    element = ET.fromstring("""
+      <SimpleAllele AlleleID="12345">
+        <Location>
+          <SequenceLocation Assembly="GRCh38" Chr="13" positionVCF="32345245" referenceAlleleVCF="A" alternateAlleleVCF="G"/>
+        </Location>
+        <OtherNameList>
+          <Name>IVS1-12delTCT</Name>
+          <Name>IVS1-12del3</Name>
+        </OtherNameList>
+      </SimpleAllele>
+    """)
+
+    assert clinvar_common.variant(element, debug=False).bic_nomenclature == 'IVS1-12delTCT,IVS1-12del3'

@@ -530,11 +530,13 @@ def select_page(query, page_size, page_num):
 # prefix from the variant notation, same as the old build.
 _WORD_DELIM = "[\\s|'\"]"
 _HGVS_CDNA_WORD_DELIM = "[\\s|:'\"]"
+# BIC_Nomenclature can hold several comma-delimited names
+_BIC_WORD_DELIM = "[\\s|,'\"]"
 _AUTOCOMPLETE_SOURCES = [
     ('variant', '"Gene_Symbol"', '', _WORD_DELIM),
     ('variant', '"Reference_Sequence"', '', _WORD_DELIM),
     ('variant', '"HGVS_cDNA"', '', _HGVS_CDNA_WORD_DELIM),
-    ('variant', '"BIC_Nomenclature"', '', _WORD_DELIM),
+    ('variant', '"BIC_Nomenclature"', '', _BIC_WORD_DELIM),
     ('variant', '"HGVS_Protein"', '', _WORD_DELIM),
     ('variant_genomic_coordinates', '"hgvs"', "assembly = 'GRCh38'", _WORD_DELIM),
     ('variant_genomic_coordinates', '"hgvs"', "assembly = 'GRCh37'", _WORD_DELIM),
