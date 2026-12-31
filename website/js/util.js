@@ -88,6 +88,16 @@ export function normalizeDateFieldDisplay(value) {
 }
 
 
+// splits a multi-valued field into its values, dropping blanks. Values are comma-delimited,
+// but older data may still use bars.
+export function splitMultiValue(value) {
+    return (value || '')
+        .split(/[,|]/)
+        .map(x => x.trim())
+        .filter(x => x && x !== '-');
+}
+
+
 // replaces commas with comma-spaces to wrap long lines better, removes blank entries from comma-delimited lists,
 // and normalizes blank/null values to a single hyphen
 export function normalizedFieldDisplay(value, prop) {
@@ -292,9 +302,10 @@ export function getFormattedFieldByProp(prop, variant) {
         }
         rowItem = generateLinkToGenomeBrowser(prop, variant[prop], hgvs);
     } else if (prop === "Synonyms" && !isEmptyField(variant[prop])) {
-        let syns = variant[prop].split(',');
-        let synsNoWhitespace = _.map(syns, s => s.replace(' ', '_'));
-        rowItem = synsNoWhitespace.join(", ");
+        let synsNoWhitespace = _.map(splitMultiValue(variant[prop]), s => s.replace(' ', '_'));
+        rowItem = synsNoWhitespace.join(", ") || '-';
+    } else if (prop === "BIC_Nomenclature") {
+        rowItem = normalizedFieldDisplay(splitMultiValue(variant[prop]).join(","), prop);
     } else {
         rowItem = normalizedFieldDisplay(variant[prop], prop);
     }
@@ -335,6 +346,7 @@ export default {
     isNumeric,
     normalizeDateFieldDisplay,
     normalizedFieldDisplay,
+    splitMultiValue,
     generateLinkToGenomeBrowser,
     getFormattedFieldByProp,
     abbreviatedSubmitter,

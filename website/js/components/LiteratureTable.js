@@ -224,7 +224,7 @@ class LiteratureTable extends React.Component {
 
     getRelevantDataFromSynonyms(synonyms) {
         let outputSyns = new Set();
-        _.each(synonyms.split(','), function(syn) {
+        _.each(util.splitMultiValue(synonyms), function(syn) {
             if(!(/^\d+$/.test(syn)) && syn.match(/^\d/)) {
                 // keep synonyms that start with a number but aren't all numbers
                 outputSyns.add(syn);

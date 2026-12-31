@@ -86,7 +86,7 @@ class Variant(models.Model):
     # Full VRS allele object behind VRS_Digest, based on the GRCh38 genome
     VRS = models.JSONField(null=True, blank=True)
 
-    # Delimited list of alternate names. 
+    # Comma-delimited list of alternate names (see pipeline/common/synonyms.py)
     Synonyms = models.TextField()
     # ClinGen communityStandardTitle
     title = models.TextField(default='-')

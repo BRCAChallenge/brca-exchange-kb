@@ -240,7 +240,7 @@ class variant:
                 self.synonyms.append(name.text)
                 if is_bic_designation(name.text):
                     bic_names.append(name.text)
-        self.bic_nomenclature = '|'.join(bic_names) if bic_names else None
+        self.bic_nomenclature = ','.join(bic_names) if bic_names else None
         if element.find("HGVSlist") is not None:
             for hgvsObj in element.find("HGVSlist").iter("HGVS"):
                 pe = hgvsObj.find("ProteinExpression")

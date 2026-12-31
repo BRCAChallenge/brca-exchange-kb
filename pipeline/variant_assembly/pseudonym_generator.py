@@ -22,6 +22,7 @@ from common import config, utils
 from common.hgvs_utils import HgvsWrapper
 from common.liftover_utils import MISSING_COORDS, grch38_to_grch37_coords
 from common.seq_utils import SeqRepoWrapper
+from common.synonyms import join_synonyms, lock_current_synonyms, split_synonyms
 
 CA_ID_COL = 'CA_ID'
 CLINGEN_ALLELE_REGISTRY_ENDPOINT = "http://reg.clinicalgenome.org/alleles?file=hgvs"
@@ -51,6 +52,8 @@ GENOMIC_HGVS_HG38_COL = 'Genomic_HGVS_38'
 REFERENCE_SEQUENCE_COL = 'Reference_Sequence'
 REF_COL = 'Ref'
 SYNONYMS_COL = 'Synonyms'
+# Synonyms as loaded from the DB, before process_rows() rewrites them
+LOADED_SYNONYMS_COL = 'Loaded_Synonyms'
 
 
 def _extract_ca_id(r, orig_hgvs):
@@ -274,27 +277,29 @@ def get_synonyms(gene_symbol, genomic_hgvs_string, target_transcripts, hdp, pars
     return list({str(s) for s in synonyms}) # making sure, every representation appears only once
 
 
-def _filter_and_extend_synonyms(synonyms_str: str, extra: List[str]) -> List[str]:
+def _filter_and_extend_synonyms(synonyms_str: str, extra: List[str]) -> str:
     """Remove NM_/NP_ accession entries from synonyms, then append extra synonyms."""
-    if synonyms_str:
-        synonyms = ','.split(synonyms_str)
-        filtered = [s for s in synonyms if not (s.startswith('NM_') or s.startswith('NP_'))]
-        return ','.join(filtered + extra)
-    else:
-        return ','.join(extra)
+    filtered = [s for s in split_synonyms(synonyms_str) if not s.startswith(('NM_', 'NP_'))]
+    return join_synonyms(filtered, extra)
 
 
 def _merge_and_clean_synonyms(row: dict, new_synonyms):
     """ Merging with synonmys already determined from sources and cleaning up"""
-    orig_list = [s for s in row[SYNONYMS_COL] if s]  # filter away ''
-    combined = set(orig_list + new_synonyms)
+    combined = set(split_synonyms(row[SYNONYMS_COL]) + new_synonyms)
     list_sorted = sorted(list(combined))
     # remove redundant representations, which we are already included in other columns
     reps_other_cols = {row[PYHGVS_GENOMIC_COORDINATE_37_COL], row[PYHGVS_GENOMIC_COORDINATE_38_COL],
                        row[PYHGVS_CDNA_COL], row[PYHGVS_PROTEIN_COL],
                        row[HGVS_CDNA_COL]}
-    list_sorted_cleaned = [v for v in list_sorted if v not in reps_other_cols and v != str(None) and v != '-']
-    return ','.join(list_sorted_cleaned)
+    return join_synonyms(v for v in list_sorted if v not in reps_other_cols and v != str(None))
+
+
+def _synonyms_to_store(row: dict, current: str) -> str:
+    """Combine this row's synonyms with any that another task has added to the
+    DB since the row was loaded."""
+    loaded = set(split_synonyms(row.get(LOADED_SYNONYMS_COL)))
+    added = [s for s in split_synonyms(current) if s not in loaded]
+    return join_synonyms(split_synonyms(row.get(SYNONYMS_COL)), added)
 
 
 def map_via_seqrepo(this_gene, genomic_hgvs_38, default_cdna, normalizer,
@@ -484,7 +489,7 @@ def _load_rows_from_db(conn, schema):
             WHERE gc.chr IS NOT NULL AND gc.pos IS NOT NULL
               AND gc.ref IS NOT NULL AND gc.alt IS NOT NULL
         """)
-        return [dict(r) for r in cur.fetchall()]
+        return [{**r, LOADED_SYNONYMS_COL: r[SYNONYMS_COL]} for r in cur.fetchall()]
 
 
 def _write_rows_to_db(conn, schema, processed_rows, lo, seq_fetcher37):
@@ -492,6 +497,8 @@ def _write_rows_to_db(conn, schema, processed_rows, lo, seq_fetcher37):
     updated_variants = 0
     upserted_gc = 0
     with conn.cursor() as cur:
+        current_synonyms = lock_current_synonyms(
+            cur, f'{schema}.variant', [row['VRS_Digest'] for row in processed_rows])
         for row in processed_rows:
             digest = row['VRS_Digest']
             cur.execute(f"""
@@ -507,7 +514,7 @@ def _write_rows_to_db(conn, schema, processed_rows, lo, seq_fetcher37):
                 row.get(HGVS_CDNA_COL) or '-',
                 row.get(PYHGVS_PROTEIN_COL) or '-',
                 row.get(CA_ID_COL) or None,
-                row.get(SYNONYMS_COL) or '-',
+                _synonyms_to_store(row, current_synonyms.get(digest)),
                 digest,
             ])
             if cur.rowcount:
