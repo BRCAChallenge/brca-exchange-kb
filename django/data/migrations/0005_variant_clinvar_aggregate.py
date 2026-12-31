@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('data', '0004_add_release_stats'),
+        ('data', '0003_analysisvep_hgvsp_ptc_genomic_pos'),
     ]
 
     operations = [

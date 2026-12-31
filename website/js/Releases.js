@@ -36,10 +36,6 @@ class Releases extends React.Component {
                 <td style={{ whiteSpace: 'nowrap' }}><Link to={`/release/${release.id}`}>Version {release.name}</Link></td>
                 <td style={{ whiteSpace: 'nowrap' }}>{moment(release.date, "YYYY-MM-DDTHH:mm:ss").format("DD MMMM YYYY")}</td>
                 <td>{this.getSourceRepresentations(release.sources)}</td>
-                <td>{release['variants_added']}</td>
-                <td>{release['variants_classified']}</td>
-                <td>{release['variants_modified']}</td>
-                <td>{release['variants_deleted']}</td>
             </tr>
         ));
 	if (this.state.loading) {
@@ -70,10 +66,6 @@ class Releases extends React.Component {
                                         <th>Release</th>
                                         <th>Date</th>
                                         <th>Data Sources</th>
-                                        <th>New Variants</th>
-                                        <th>New Classifications</th>
-                                        <th>Changed/Updated Variants</th>
-                                        <th>Removed Variants</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -123,8 +115,7 @@ class Release extends React.Component {
     }
     render() {
         var release = this.state.releases[0],
-            latest = this.state.latest,
-            s = n => n === 1 ? '' : 's';
+            latest = this.state.latest;
         return (
             <Grid fluid={true}>
                 <Row>
@@ -137,12 +128,6 @@ class Release extends React.Component {
                     <Col sm={{ span: 8, offset: 2 }} md={{ span: 6, offset: 3 }} className='text-start'>
                         <p className='release-notes text-left' dangerouslySetInnerHTML={this.generateReleaseNotes()} />
 		    </Col>
-		    <div className='text-center'>
-                        <h3>{release['variants_added']} new variant{s(release['variants_added'])}</h3>
-                        <h3>{release['variants_classified']} new classification{s(release['variants_classified'])}</h3>
-                        <h3>{release['variants_modified']} changed/updated variant{s(release['variants_modified'])}</h3>
-                        <h3>{release['variants_deleted']} removed variant{s(release['variants_deleted'])}</h3>
-                    </div>
                 </Row>
                 <Row>
                     <Col sm={{ span: 4, offset: 4 }}>
