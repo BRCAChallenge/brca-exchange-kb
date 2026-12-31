@@ -13,7 +13,9 @@ HGVS string, then populate variant fields:
                        current value is '-', to avoid overwriting authoritative sources)
 
 Also inserts a GRCh37 row into variant_genomic_coordinates for each genomicAllele
-whose referenceGenome is 'GRCh37' (skipped if row already exists).
+whose referenceGenome is 'GRCh37' (skipped if row already exists). ClinGen supplies
+only the HGVS string for that row; its position and alleles are lifted from the
+variant's GRCh38 row, so both assemblies use the same VCF-style representation.
 
 Variants that already have a CA_ID are skipped unless --overwrite is set.
 
@@ -33,6 +35,10 @@ import click
 import psycopg2
 import psycopg2.extras
 import requests
+from pyliftover import LiftOver
+
+from common.liftover_utils import MISSING_COORDS, grch38_to_grch37_coords
+from common.seq_utils import SeqRepoWrapper
 
 _CA_ID_RE = re.compile(r'^CA\d+$')
 
@@ -114,38 +120,36 @@ def _synonyms(data):
     return '|'.join(terms) if terms else '-'
 
 
-def _grch37_coords(data, vrs_digest):
+def _grch37_coords(data, vrs_digest, coords37):
     """Return a list of variant_genomic_coordinates rows for GRCh37 genomicAlleles.
 
     Each row is a dict ready for INSERT into variant_genomic_coordinates.
     The NC_ accession HGVS is preferred; falls back to the first hgvs entry.
+
+    coords37 is the variant's lifted VCFCoords (or MISSING_COORDS). ClinGen's own
+    coordinates are not used: they are interbase, trimmed and 3'-shifted.
     """
     rows = []
     for ga in data.get('genomicAlleles', []):
         if ga.get('referenceGenome') != 'GRCh37':
             continue
-        coords = ga.get('coordinates', [{}])[0]
         chrom = ga.get('chromosome', '-')
-        pos   = str(coords.get('end', '-'))
-        ref   = coords.get('referenceAllele', '-')
-        alt   = coords.get('allele', '-')
         hgvs_list = ga.get('hgvs', [])
         hgvs  = next((h for h in hgvs_list if h.startswith('NC_')), hgvs_list[0] if hgvs_list else '-')
-        end_pos = str(int(pos) + len(ref) - 1) if pos != '-' and ref != '-' else '-'
         rows.append({
             'VRS_Digest': vrs_digest,
             'assembly':      'GRCh37',
             'hgvs':          hgvs,
             'chr':  chrom,
-            'pos':  pos,
-            'end_pos': end_pos,
-            'ref':  ref,
-            'alt':  alt,
+            'pos':  coords37.pos,
+            'end_pos': coords37.end_pos,
+            'ref':  coords37.ref,
+            'alt':  coords37.alt,
         })
     return rows
 
 
-def _extract(data, vrs_digest):
+def _extract(data, vrs_digest, coords37):
     """Return (ca_id, title, hgvs_cdna, ensembl_cdna, hgvs_protein,
     ensembl_protein, synonyms, coord_rows, gene_symbol) from a ClinGen response."""
     at_id = data.get('@id', '')
@@ -157,7 +161,7 @@ def _extract(data, vrs_digest):
 
     hgvs_cdna, ensembl_cdna, hgvs_protein, ensembl_protein = _mane_select(data)
     synonyms = _synonyms(data)
-    coord_rows = _grch37_coords(data, vrs_digest)
+    coord_rows = _grch37_coords(data, vrs_digest, coords37)
     gene_symbol = _gene_symbol(data)
 
     return ca_id, title, hgvs_cdna, ensembl_cdna, hgvs_protein, ensembl_protein, synonyms, coord_rows, gene_symbol
@@ -179,14 +183,14 @@ def main(db_url, schema, overwrite):
         with conn.cursor() as cur:
             if overwrite:
                 cur.execute("""
-                    SELECT gc."VRS_Digest", gc.hgvs
+                    SELECT gc."VRS_Digest", gc.hgvs, gc.chr, gc.pos, gc.ref, gc.alt
                     FROM variant_genomic_coordinates gc
                     WHERE gc.assembly = 'GRCh38'
                       AND gc.hgvs IS NOT NULL AND gc.hgvs <> ''
                 """)
             else:
                 cur.execute("""
-                    SELECT gc."VRS_Digest", gc.hgvs
+                    SELECT gc."VRS_Digest", gc.hgvs, gc.chr, gc.pos, gc.ref, gc.alt
                     FROM variant_genomic_coordinates gc
                     JOIN variant v ON v."VRS_Digest" = gc."VRS_Digest"
                     WHERE gc.assembly = 'GRCh38'
@@ -203,10 +207,13 @@ def main(db_url, schema, overwrite):
         not_found = 0
         failed    = 0
 
+        lo = LiftOver('hg38', 'hg19')
+        seq_fetcher37 = SeqRepoWrapper(assembly_name=SeqRepoWrapper.ASSEMBLY_NAME_hg37)
+
         session = requests.Session()
         session.headers['Accept'] = 'application/json'
 
-        for i, (vrs_digest, hgvs) in enumerate(rows, 1):
+        for i, (vrs_digest, hgvs, chr38, pos38, ref38, alt38) in enumerate(rows, 1):
             if i % 500 == 0 or i == total:
                 print(f'  {i}/{total}  ({len(variant_updates)} variant updates, '
                       f'{len(coord_inserts)} coord inserts, '
@@ -222,8 +229,10 @@ def main(db_url, schema, overwrite):
                 not_found += 1
                 continue
 
+            coords37 = grch38_to_grch37_coords(
+                chr38, pos38, ref38, alt38, lo, seq_fetcher37) or MISSING_COORDS
             ca_id, title, hgvs_cdna, ensembl_cdna, hgvs_protein, ensembl_protein, synonyms, coord_rows, gene_symbol = \
-                _extract(data, vrs_digest)
+                _extract(data, vrs_digest, coords37)
 
             # hgvs_cdna/ensembl_cdna/hgvs_protein/ensembl_protein/ref_seq come from
             # the MANE Select block, which ClinGen omits for some variants (e.g. large

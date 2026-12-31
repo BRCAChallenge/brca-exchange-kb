@@ -962,6 +962,7 @@ class QueryClinGenAlleleRegistry(VCFAssemblyTask):
     def run(self):
         script = os.path.join(_pipeline_dir, "variant_assembly", "query_clingen_allele_registry.py")
         args = [sys.executable, script, "--schema", self.cfg.db_schema]
+        os.environ['HGVS_SEQREPO_DIR'] = self.cfg.seq_repo_dir
         self._run_process_with_pipeline_path(args)
         with open(self.output().path, "w") as f:
             f.write("done\n")

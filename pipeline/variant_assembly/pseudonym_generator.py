@@ -20,6 +20,8 @@ from hgvs.parser import Parser
 
 from common import config, utils
 from common.hgvs_utils import HgvsWrapper
+from common.liftover_utils import MISSING_COORDS, grch38_to_grch37_coords
+from common.seq_utils import SeqRepoWrapper
 
 CA_ID_COL = 'CA_ID'
 CLINGEN_ALLELE_REGISTRY_ENDPOINT = "http://reg.clinicalgenome.org/alleles?file=hgvs"
@@ -485,7 +487,7 @@ def _load_rows_from_db(conn, schema):
         return [dict(r) for r in cur.fetchall()]
 
 
-def _write_rows_to_db(conn, schema, processed_rows):
+def _write_rows_to_db(conn, schema, processed_rows, lo, seq_fetcher37):
     """Write enriched fields from processed_rows back to the DB."""
     updated_variants = 0
     upserted_gc = 0
@@ -513,19 +515,26 @@ def _write_rows_to_db(conn, schema, processed_rows):
 
             hg37_hgvs = row.get(GENOMIC_HGVS_HG37_COL) or row.get(PYHGVS_GENOMIC_COORDINATE_37_COL)
             if hg37_hgvs and str(hg37_hgvs).strip() not in ('', 'None', '-'):
-                # chr/ref/alt carry over unchanged from the GRCh38 row (same
-                # chromosome, same alleles) — only the position moves between
-                # builds, which is why hg37 start/end are computed separately.
+                # Lift the GRCh38 VCF coordinates rather than using
+                # pyhgvs_Hg37_Start/End: those come from the HGVS string, which
+                # places indels differently from the VCF alleles.
+                coords = grch38_to_grch37_coords(
+                    row[CHR_COL], row[POS_COL], row[REF_COL], row[ALT_COL],
+                    lo, seq_fetcher37) or MISSING_COORDS
                 cur.execute(f"""
                     INSERT INTO {schema}.variant_genomic_coordinates
                         ("VRS_Digest", assembly, hgvs, chr, pos, end_pos, ref, alt)
                     VALUES (%s, 'GRCh37', %s, %s, %s, %s, %s, %s)
                     ON CONFLICT ("VRS_Digest", assembly) DO UPDATE
-                        SET hgvs = EXCLUDED.hgvs
+                        SET hgvs = EXCLUDED.hgvs,
+                            chr = EXCLUDED.chr,
+                            pos = EXCLUDED.pos,
+                            end_pos = EXCLUDED.end_pos,
+                            ref = EXCLUDED.ref,
+                            alt = EXCLUDED.alt
                 """, [
                     digest, hg37_hgvs,
-                    row.get(CHR_COL), row.get(PYHGVS_HG37_START_COL),
-                    row.get(PYHGVS_HG37_END_COL), row.get(REF_COL), row.get(ALT_COL),
+                    row[CHR_COL], coords.pos, coords.end_pos, coords.ref, coords.alt,
                 ])
                 if cur.rowcount:
                     upserted_gc += 1
@@ -582,7 +591,8 @@ def main():
         processed_rows = process_rows(rows, mane_transcript_dict, syn_ac_dict, chrom_ac_dict,
                                       hgvs_proc, hp, genomic_normalizer, am38, am37, lo,
                                       debug=args.debug)
-        _write_rows_to_db(conn, args.schema, processed_rows)
+        seq_fetcher37 = SeqRepoWrapper(assembly_name=SeqRepoWrapper.ASSEMBLY_NAME_hg37)
+        _write_rows_to_db(conn, args.schema, processed_rows, lo, seq_fetcher37)
         conn.close()
     else:
         with open(args.input, 'r') as input_fp:
