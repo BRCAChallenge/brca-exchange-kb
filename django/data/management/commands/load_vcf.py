@@ -9,7 +9,7 @@ Sources (in priority order for Variant fields):
   2. ClinVar         → variant (upsert), variant_genomic_coordinates, variant_clinvar, report_clinvar
   3. LOVD            → variant (upsert), variant_genomic_coordinates, variant_lovd, report_lovd
   4. exLOVD          → variant (upsert), variant_genomic_coordinates, variant_exlovd
-  5. gnomAD v2       → variant, variant_genomic_coordinates, variant_gnomad, report_gnomad (data_type=exome)
+  5. gnomAD v2       → variant, variant_genomic_coordinates, variant_gnomad, report_gnomad (data_type=exome, genome)
   6. gnomAD v3       → variant, variant_genomic_coordinates, variant_gnomad, report_gnomad (data_type=genome)
   7. gnomAD v4       → variant, variant_genomic_coordinates, variant_gnomad, report_gnomad (data_type=joint)
   8. gnomAD v4.1 joint  → variant, variant_genomic_coordinates, variant_gnomad, report_gnomad (data_type=joint)
@@ -545,12 +545,14 @@ class Command(BaseCommand):
 
     def _load_gnomad(self, vcf_path, pkl, version, data_type, ac_key, an_key, af_key,
                      variant_id_key, faf_key, faf_pop_key, build_populations,
-                     coverage_key=None):
+                     coverage_key=None, skip_if_no_data=False):
         vcf = pysam.VariantFile(str(vcf_path))
         n = 0
         for rec in vcf:
             d = alt_digest(rec)
             if not d:
+                continue
+            if skip_if_no_data and info_str(rec, ac_key) == '-':
                 continue
             vrs_data = pkl.get(alt_vrs_id(rec))
 
@@ -592,14 +594,19 @@ class Command(BaseCommand):
         return n
 
     def _load_gnomad_v2(self, vcf_path, pkl):
-        def populations(rec):
-            return populations_by_dataset(rec, 'genome', exclude={'FEMALE', 'MALE'})
-        return self._load_gnomad(vcf_path, pkl, version='v2', data_type='exome',
-            ac_key='genome_ac', an_key='genome_an', af_key='genome_af',
-            variant_id_key='variantId',
-            faf_key='genome_popmax', faf_pop_key='genome_popmax_population',
-            build_populations=populations,
-        )
+        # The v2 VCF holds separate exome and genome frequencies, and most
+        # variants have only one of them
+        n = 0
+        for dataset in ('exome', 'genome'):
+            def populations(rec, dataset=dataset):
+                return populations_by_dataset(rec, dataset, exclude={'FEMALE', 'MALE'})
+            n += self._load_gnomad(vcf_path, pkl, version='v2', data_type=dataset,
+                ac_key=f'{dataset}_ac', an_key=f'{dataset}_an', af_key=f'{dataset}_af',
+                variant_id_key='variantId',
+                faf_key=f'{dataset}_popmax', faf_pop_key=f'{dataset}_popmax_population',
+                build_populations=populations, skip_if_no_data=True,
+            )
+        return n
 
     def _load_gnomad_v3(self, vcf_path, pkl):
         def populations(rec):

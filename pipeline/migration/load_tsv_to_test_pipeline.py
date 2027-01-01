@@ -71,7 +71,7 @@ def nullable(row, col):
     return val if val and val != '-' else None
 
 
-GNOMAD_V2_GENOME_POPS = ['AFR', 'AMR', 'ASJ', 'EAS', 'FIN', 'NFE', 'OTH', 'SAS']
+GNOMAD_V2_POPS = ['AFR', 'AMR', 'ASJ', 'EAS', 'FIN', 'NFE', 'OTH', 'SAS']
 GNOMADV3_GENOME_POPS = ['AFR', 'AMI', 'AMR', 'ASJ', 'EAS', 'FIN', 'MID', 'NFE', 'OTH', 'SAS']
 
 
@@ -314,24 +314,27 @@ def load_report_row(row, digest, counts):
         counts['report_lovd'] += 1
 
     elif source == 'GnomAD':
-        pops = population_breakdown(row, 'genome', 'GnomAD', GNOMAD_V2_GENOME_POPS)
-        with connections[DB].cursor() as cur:
-            cur.execute(
-                '''INSERT INTO report_gnomad
-                       ("VRS_Digest", version, data_type, "Variant_id", "Flags",
-                        "Allele_count", "Allele_number", "Allele_frequency",
-                        faf95_popmax, faf95_popmax_population, populations, coverage)
-                   VALUES (%s,'v2','exome',%s,%s,%s,%s,%s,%s,%s,%s::jsonb,'-')''',
-                [digest,
-                 f(row, 'Variant_id_GnomAD'), f(row, 'Flags_GnomAD'),
-                 f(row, 'Allele_count_genome_GnomAD'),
-                 f(row, 'Allele_number_genome_GnomAD'),
-                 f(row, 'Allele_frequency_genome_GnomAD'),
-                 f(row, 'faf95_popmax_genome_GnomAD'),
-                 f(row, 'faf95_popmax_population_genome_GnomAD'),
-                 json.dumps(pops)],
-            )
-        counts['report_gnomad'] += 1
+        for dataset in ('exome', 'genome'):
+            if f(row, f'Allele_count_{dataset}_GnomAD') == '-':
+                continue
+            pops = population_breakdown(row, dataset, 'GnomAD', GNOMAD_V2_POPS)
+            with connections[DB].cursor() as cur:
+                cur.execute(
+                    '''INSERT INTO report_gnomad
+                           ("VRS_Digest", version, data_type, "Variant_id", "Flags",
+                            "Allele_count", "Allele_number", "Allele_frequency",
+                            faf95_popmax, faf95_popmax_population, populations, coverage)
+                       VALUES (%s,'v2',%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,'-')''',
+                    [digest, dataset,
+                     f(row, 'Variant_id_GnomAD'), f(row, 'Flags_GnomAD'),
+                     f(row, f'Allele_count_{dataset}_GnomAD'),
+                     f(row, f'Allele_number_{dataset}_GnomAD'),
+                     f(row, f'Allele_frequency_{dataset}_GnomAD'),
+                     f(row, f'faf95_popmax_{dataset}_GnomAD'),
+                     f(row, f'faf95_popmax_population_{dataset}_GnomAD'),
+                     json.dumps(pops)],
+                )
+            counts['report_gnomad'] += 1
 
     elif source == 'GnomADv3':
         pops = population_breakdown(row, 'genome', 'GnomADv3', GNOMADV3_GENOME_POPS)
