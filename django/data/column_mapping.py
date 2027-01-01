@@ -82,13 +82,13 @@ _GNOMAD_POPULATIONS = ['AFR', 'AMR', 'ASJ', 'EAS', 'FIN', 'NFE', 'OTH', 'SAS', '
 
 def _build_gnomad_columns():
     cols = {}
-    # current _GnomAD family -> v2/exome (confirmed always empty right now; that's expected)
+    # current _GnomAD family -> v2/exome and v2/genome
     cols['Allele_frequency_exome_GnomAD'] = _gnomad_subquery('v2', 'exome', field='Allele_frequency')
     cols['faf95_popmax_exome_GnomAD'] = _gnomad_subquery('v2', 'exome', field='faf95_popmax')
     for pop in _GNOMAD_POPULATIONS[:8]:  # v2 doesn't have MID/AMI
         cols[f'Allele_frequency_exome_{pop}_GnomAD'] = _gnomad_subquery('v2', 'exome', population=pop.lower())
-        cols[f'Allele_frequency_genome_{pop}_GnomAD'] = _gnomad_subquery('v2', 'exome', population=pop.lower())
-    cols['Allele_frequency_genome_GnomAD'] = _gnomad_subquery('v2', 'exome', field='Allele_frequency')
+        cols[f'Allele_frequency_genome_{pop}_GnomAD'] = _gnomad_subquery('v2', 'genome', population=pop.lower())
+    cols['Allele_frequency_genome_GnomAD'] = _gnomad_subquery('v2', 'genome', field='Allele_frequency')
 
     # _GnomADv3 family -> v3/genome
     cols['Allele_frequency_genome_GnomADv3'] = _gnomad_subquery('v3', 'genome', field='Allele_frequency')
