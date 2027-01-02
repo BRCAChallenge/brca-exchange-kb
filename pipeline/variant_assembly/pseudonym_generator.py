@@ -5,6 +5,7 @@ import logging
 import re
 import sys
 import time
+from email.utils import parsedate_to_datetime
 from typing import Iterable, List, Optional
 
 from pyliftover import LiftOver
@@ -25,8 +26,14 @@ from common.seq_utils import SeqRepoWrapper
 from common.synonyms import join_synonyms, lock_current_synonyms, split_synonyms
 
 CA_ID_COL = 'CA_ID'
-CLINGEN_ALLELE_REGISTRY_ENDPOINT = "http://reg.clinicalgenome.org/alleles?file=hgvs"
+CLINGEN_ALLELE_REGISTRY_ENDPOINT = "https://reg.clinicalgenome.org/alleles?file=hgvs"
+# ClinGen's front end drops requests that take longer than about two minutes, and
+# 5,000 variants have taken 104 seconds
+MAX_CHUNK_SIZE = 2000
+CHUNK_DELAY = 5         # seconds between chunks, to stay under the rate limit
 MAX_TRIES = 5
+RETRY_BACKOFF = 30      # seconds; doubles on each retry
+MAX_RETRY_WAIT = 1800   # seconds; give up if the server asks for longer than this
 CA_ID_RE = re.compile(r'CA[0-9]+')
 
 RESP_ID_KEY = '@id'
@@ -72,29 +79,59 @@ def _extract_ca_id(r, orig_hgvs):
     return None
 
 
+def _retry_after_seconds(resp) -> float:
+    """Seconds the server asked us to wait via Retry-After, or 0 if it didn't say."""
+    value = resp.headers.get('Retry-After')
+    if not value:
+        return 0
+    try:
+        return max(0.0, float(value))
+    except ValueError:
+        pass
+    try:
+        # Retry-After may also be an HTTP date
+        return max(0.0, parsedate_to_datetime(value).timestamp() - time.time())
+    except (TypeError, ValueError):
+        return 0
+
+
 def _perform_request(url, data):
-    tries = 0
-    req = None
-    while not req and tries < MAX_TRIES:
+    """POST data to url and return the decoded JSON response.
+
+    Connection errors, rate limiting (429) and server errors (5xx) are retried
+    with increasing waits, up to MAX_TRIES attempts in all. Anything else that
+    isn't a 200 won't be helped by resending, so it exits straight away.
+    """
+    for attempt in range(1, MAX_TRIES + 1):
+        wait = RETRY_BACKOFF * 2 ** (attempt - 1)
         try:
-            req = requests.post(url, data)
+            resp = requests.post(url, data)
         except requests.exceptions.RequestException as e:
-            logging.error(f"Request to {url} failed. Going to retry")
+            logging.error(f"Request to {url} failed (attempt {attempt} of {MAX_TRIES})")
             logging.exception(e)
-            time.sleep(10)
-            tries += 1
+        else:
+            # Compare the status explicitly: a Response is falsy for any 4xx/5xx
+            if resp.status_code == 200:
+                return resp.json()
 
-    if not req:
-        logging.error(f"Requests failed {MAX_TRIES} times, exiting.")
-        sys.exit(1)
+            logging.error(
+                f"Request to {url} failed (attempt {attempt} of {MAX_TRIES}), server responded "
+                f"with status code {resp.status_code} and message {resp.text[:500]}")
+            if resp.status_code != 429 and resp.status_code < 500:
+                sys.exit(1)
 
-    if req.status_code != 200:
-        logging.error(
-            f"Request failed, server responded with status code "
-            f"{req.status_code} and message {req.json()}")
-        sys.exit(1)
+            retry_after = _retry_after_seconds(resp)
+            if retry_after > MAX_RETRY_WAIT:
+                logging.error(f"Server asked to wait {retry_after:.0f} seconds, exiting.")
+                sys.exit(1)
+            wait = max(wait, retry_after)
 
-    return req.json()
+        if attempt < MAX_TRIES:
+            logging.info(f"Retrying in {wait:.0f} seconds")
+            time.sleep(wait)
+
+    logging.error(f"Requests failed {MAX_TRIES} times, exiting.")
+    sys.exit(1)
 
 
 def _extract_grch37_allele(r):
@@ -105,12 +142,15 @@ def _extract_grch37_allele(r):
     return None
 
 
-def _query_clingen_allele_registry(hgvs_ids: Iterable[str], url: str, max_chunk_size: int = 50000) -> list:
+def _query_clingen_allele_registry(hgvs_ids: Iterable[str], url: str, max_chunk_size: int = MAX_CHUNK_SIZE) -> list:
     """Submit HGVS IDs to the ClinGen Allele Registry and return the raw JSON response list."""
     resp_all = []
-    for split in utils.split_list_in_chunks(hgvs_ids, max_chunk_size):
+    chunks = utils.split_list_in_chunks(hgvs_ids, max_chunk_size)
+    for i, split in enumerate(chunks, start=1):
+        if i > 1:
+            time.sleep(CHUNK_DELAY)
         hgvs_data = '\n'.join(split)
-        logging.info(f"Requesting chunk of size {len(split)} from {url}")
+        logging.info(f"Requesting chunk {i} of {len(chunks)} (size {len(split)}) from {url}")
         resp_all.extend(_perform_request(url, hgvs_data))
     return resp_all
 
@@ -171,7 +211,7 @@ def _extract_fields_from_registry_response(resp_all: list, hgvs_ids: Iterable[st
     return ca_ids, grch37_hgvs, mane_select_cDNA, mane_select_protein, transcript_allele_hgvs
 
 
-def _query_server(hgvs_ids: Iterable[str], url: str, max_chunk_size: int = 50000):
+def _query_server(hgvs_ids: Iterable[str], url: str, max_chunk_size: int = MAX_CHUNK_SIZE):
     resp_all = _query_clingen_allele_registry(hgvs_ids, url, max_chunk_size)
     return _extract_fields_from_registry_response(resp_all, hgvs_ids)
 
